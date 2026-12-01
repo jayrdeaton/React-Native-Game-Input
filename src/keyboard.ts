@@ -53,14 +53,19 @@ export function resolveSchemeDirection(event: Pick<KeyboardEvent, 'key' | 'code'
   return resolveKeyDirection(event.key, KEY_SCHEMES[scheme])
 }
 
-// The seat-to-scheme pair that results from `seat` picking `scheme` in a two-seat game. Swap-on-conflict:
-// picking the scheme the other seat already has hands that seat this seat's old one, so two seats never
-// share keys. Without it, a keyboard layer that sends each key to the first seat whose scheme claims it
-// leaves the other seat's keys dead. Generic over the scheme type so a caller can mix in schemes this
-// package doesn't know about, such as a keyless 'mouse' alongside the KeyScheme members.
-export function assignSeatScheme<S extends string>(current: Record<1 | 2, S>, seat: 1 | 2, scheme: S): Record<1 | 2, S> {
+// The seat-to-scheme mapping that results from `seat` picking `scheme`. If another seat already has
+// that scheme, it takes this seat's old one, so no pair of seats shares keys. Generic over both the
+// seat keys and scheme type so callers can use any number of seats and include custom schemes such as
+// a keyless 'mouse' alongside the KeyScheme members.
+export function assignSeatScheme<S extends string, P extends string | number = 1 | 2>(current: Record<P, S>, seat: NoInfer<P>, scheme: S): Record<P, S> {
   'worklet'
-  const other: 1 | 2 = seat === 1 ? 2 : 1
-  const otherScheme = current[other] === scheme ? current[seat] : current[other]
-  return { [seat]: scheme, [other]: otherScheme } as Record<1 | 2, S>
+  const next = { ...current } as Record<P, S>
+  for (const otherSeat of Object.keys(current) as P[]) {
+    if (String(otherSeat) !== String(seat) && current[otherSeat] === scheme) {
+      next[otherSeat] = current[seat]
+      break
+    }
+  }
+  next[seat] = scheme
+  return next
 }

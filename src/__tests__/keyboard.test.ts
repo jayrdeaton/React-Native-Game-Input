@@ -103,4 +103,16 @@ describe('assignSeatScheme', () => {
       }
     }
   })
+
+  it('swaps with any seat in a larger party and leaves the other seats unchanged', () => {
+    const current = { 1: 'mouse', 2: 'wasd', 3: 'arrows', 4: 'ijkl' } as const
+    expect(assignSeatScheme(current, 1, 'ijkl')).toEqual({ 1: 'ijkl', 2: 'wasd', 3: 'arrows', 4: 'mouse' })
+  })
+
+  it('keeps all seats distinct after a party scheme change', () => {
+    const current = { 1: 'mouse', 2: 'wasd', 3: 'arrows', 4: 'ijkl' } as const
+    const seats = assignSeatScheme(current, 3, 'numpad')
+    expect(seats).toEqual({ 1: 'mouse', 2: 'wasd', 3: 'numpad', 4: 'ijkl' })
+    expect(new Set(Object.values(seats)).size).toBe(4)
+  })
 })

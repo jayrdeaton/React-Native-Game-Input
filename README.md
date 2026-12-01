@@ -24,10 +24,10 @@ a raw keyboard key to the same `Direction` type, with `wasd`/`arrows`/`ijkl`/`nu
 multiplayer (or bring your own `DirectionKeyMap` to `resolveKeyDirection`, which compares the key
 lowercased). `resolveSchemeDirection(event, scheme)` is the one to use with the presets: it takes the
 event's `key` and `code` and matches `numpad` by `code` (`Numpad8` with NumLock on or off, never the
-top-row `Digit8`) and the other presets by `key`. `assignSeatScheme(current, seat, scheme)` gives a
-two-seat game's `seat` that `scheme` and, if the other seat had it, hands the other seat this seat's
-old one, so two seats never share keys. It's generic over the scheme name, so a keyless `'mouse'` can
-sit alongside the presets.
+top-row `Digit8`) and the other presets by `key`. `assignSeatScheme(current, seat, scheme)` gives the
+selected seat that `scheme` and, if another seat had it, hands that seat this seat's old one. It works
+with any number of seats and is generic over the scheme name, so a keyless `'mouse'` can sit alongside
+the presets.
 
 **Turn helpers** (`flipDirection`, `isOppositeDirection`, `applyControlInversion`, `isEffectiveTurn`) -
 small utilities for turn-based games: apply a uniform direction transform across every input source
