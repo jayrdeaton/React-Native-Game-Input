@@ -1,9 +1,8 @@
 import type { Vec2 } from '@tastic/core/math'
 
 // The interface orientations, with the same numbers as expo-screen-orientation's `Orientation` enum,
-// which is what @tastic/core/interface-orientation's trackInterfaceOrientation().current() returns.
-// So that value passes straight in, without this package depending on expo-screen-orientation (or on
-// core's interface-orientation entry, which imports it). UNKNOWN reads as portrait, as in core.
+// which is what ./interface-orientation's trackInterfaceOrientation().current() returns. So that value
+// passes straight in, without the root loading expo-screen-orientation. UNKNOWN reads as portrait.
 export const INTERFACE_ORIENTATION = {
   UNKNOWN: 0,
   PORTRAIT_UP: 1,
@@ -16,8 +15,8 @@ export type InterfaceOrientationLike = (typeof INTERFACE_ORIENTATION)[keyof type
 
 // Turns a tilt vector in the device frame (x toward the device's right edge, y toward its bottom
 // edge, as computeTiltVector returns it) into the axes of the screen as the OS has turned it (+x
-// right, +y down the screen). The same table as @tastic/core's tiltToScreenAxes, with landscape named
-// for the interface: LANDSCAPE_RIGHT is the device turned counter-clockwise (its top edge pointing
+// right, +y down the screen). The package's one table of axes (tiltToScreenAxes in
+// ./interface-orientation is this on two angles). Landscape is named for the interface: LANDSCAPE_RIGHT is the device turned counter-clockwise (its top edge pointing
 // left), LANDSCAPE_LEFT clockwise. Every case is a quarter or half turn, so magnitude is unchanged.
 export function remapTiltToScreenAxes(tilt: Vec2, orientation: InterfaceOrientationLike): Vec2 {
   'worklet'

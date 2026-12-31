@@ -1,7 +1,7 @@
 {
   "name": "@tastic/input",
   "version": "0.6.0",
-  "description": "Pure, worklet-safe input resolvers for local-multiplayer arcade games: swipe/vector-to-direction classification, keyboard scheme mapping, drag aim vectors (pull/push), flick-throw velocity and tilt math, plus a useTilt device-motion hook in the ./tilt subpath and a useKeyEvents hardware keyboard hook (web and iOS) in ./keys",
+  "description": "Pure, worklet-safe input resolvers for React Native games: swipe/vector-to-direction classification, keyboard scheme mapping, drag aim vectors (pull/push), flick-throw velocity and tilt math, plus a useTilt device-motion hook in ./tilt, a useKeyEvents hardware keyboard hook (web and iOS) in ./keys, and the interface orientation behind tilt in ./interface-orientation",
   "keywords": [
     "react-native",
     "expo",
@@ -24,7 +24,10 @@
   },
   "license": "MIT",
   "author": "Jay Deaton",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/keys/tellMac.ts",
+    "./dist/keys/*"
+  ],
   "type": "commonjs",
   "exports": {
     ".": {
@@ -32,6 +35,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./interface-orientation": {
+      "react-native": "./src/interfaceOrientation/index.ts",
+      "types": "./dist/interfaceOrientation/index.d.ts",
+      "import": "./dist/interfaceOrientation/index.mjs",
+      "require": "./dist/interfaceOrientation/index.js"
     },
     "./keys": {
       "react-native": "./src/keys/index.ts",
@@ -77,35 +86,45 @@
   },
   "prettier": "@infinitetoken/eslint-config/prettier",
   "devDependencies": {
-    "@infinitetoken/eslint-config": "^0.2.1",
+    "@infinitetoken/eslint-config": "^0.3.0",
     "@infinitetoken/jest-config": "^0.5.3",
     "@infinitetoken/tsconfig": "^0.7.0",
-    "@tastic/core": "^0.19.0",
+    "@rific/core": "^0.6.0",
+    "@tastic/core": "^0.19.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/jest": "^30.0.0",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-native": "^5.0.0",
     "expo-modules-core": "^58.2.4",
+    "expo-screen-orientation": "~58.0.4",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-native": "^0.88.1",
+    "react-native": "^0.88.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
+    "@rific/core": ">=0.6.0",
     "@tastic/core": ">=0.10.0",
     "expo-modules-core": ">=1.0.0",
+    "expo-screen-orientation": ">=58.0.0",
     "react": ">=19.0.0",
     "react-native": ">=0.76.0"
   },
   "peerDependenciesMeta": {
+    "@rific/core": {
+      "optional": true
+    },
     "expo-modules-core": {
+      "optional": true
+    },
+    "expo-screen-orientation": {
       "optional": true
     },
     "react": {

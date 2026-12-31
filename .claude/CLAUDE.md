@@ -4,11 +4,12 @@ This file provides guidance to Claude Code when working in this repository.
 
 # @tastic/input
 
-Pure, worklet-safe input resolvers for local-multiplayer arcade games: swipe/vector-to-direction
+Pure, worklet-safe input resolvers for React Native games: swipe/vector-to-direction
 classification, keyboard scheme mapping, drag-based aim vectors (pull/push), flick-throw velocity, tap
 detection, tilt math and held-key tilt. **The root entry has no React or React Native dependency**; the
 exceptions are the `useTilt` sensor hook in its own `./tilt` subpath (`src/tilt/`) and the `useKeyEvents`
-keyboard hook in `./keys` (`src/keys/`), which has this package's one native module (`ios/`).
+keyboard hook in `./keys` (`src/keys/`), which has this package's one native module (`ios/`), and
+`./interface-orientation` (`src/interfaceOrientation/`), which reads expo-screen-orientation.
 
 Why the subpath rather than a React-free package with an app-local hook: tilt is user input, so it
 belongs here, and Labyrinth, PuckTastic's Paddles/Breaker and Swirlio all want the same sensor plumbing
@@ -16,7 +17,8 @@ belongs here, and Labyrinth, PuckTastic's Paddles/Breaker and Swirlio all want t
 `Platform.OS`, so it can't live in the root without making every headless or UI-thread caller load react
 and react-native; a separate entry keeps the root pure (precedent: `@rific/feedback-press/audio`,
 `@tastic/hud/skia`). Approved by Jay 2026-11-12. Keep it that way: nothing under `src/` outside
-`src/tilt/` and `src/keys/` may import react or react-native.
+`src/tilt/`, `src/keys/` and `src/interfaceOrientation/` may import react or react-native, and only the last
+may import expo-screen-orientation (`interfaceOrientationEntry.test.ts`).
 
 Part of the `@tastic` package ecosystem (the game-focused corner of the `@rific`/InfiniteToken fleet).
 Built on [`@tastic/core`](https://github.com/jayrdeaton/react-native-game-core)'s `Vec2`; deliberately
@@ -30,7 +32,7 @@ registry).
 ```bash
 npm run lint         # ESLint
 npm run fix           # ESLint --fix
-npm test              # Jest (166 tests)
+npm test              # Jest (217 tests)
 npm run test:watch    # Jest --watchAll
 npm run typecheck     # tsc --noEmit
 npm run build         # tsup, outputs CJS + ESM + types to dist/
@@ -80,11 +82,18 @@ src/
     index.ts      - the ./keys subpath's barrel
     hidKeys.ts    - resolveHidKey: a USB HID usage and its characters to the web's key and code; KeyName
     useKeyEvents.ts - useKeyEvents + hasKeyEvents + KeyInput/UseKeyEventsOptions
+    tellMac.ts    - as ./keys loads: tells @rific/core an iOS app on a Mac isn't touch-first
+  interfaceOrientation/
+    index.ts      - the ./interface-orientation subpath's barrel
+    tilt.ts       - edgeDip, tiltToScreenAxes, and the tracker's own interfaceOrientationFromHold (not exported)
+    trackInterfaceOrientation.ts - trackInterfaceOrientation + InterfaceOrientationTracker
   __mocks__/
-    react-native.ts - Platform.OS only, set per test
+    react-native.ts - Platform.OS, set per test, and the window's Dimensions
+    expo-screen-orientation.ts - the enum, and turns a test fires
   __tests__/
     aim, direction, gravity, heldKeys, keyboard, orientation, smoothing, tap, throw, useTilt,
-    webDeviceMotion, hidKeys, useKeyEvents (.test.ts)
+    webDeviceMotion, hidKeys, useKeyEvents, tellMac, interfaceOrientationEntry, interfaceOrientationTilt,
+    trackInterfaceOrientation (.test.ts)
 ```
 
 The root files are small pure functions with no shared internal state. Every exported function is
@@ -94,9 +103,9 @@ functions, `resolveHeldKeyTilt` and `resolveTiltPlatform` got theirs then. The r
 imports only `@tastic/core/math` (`length`, `normalize`, `scale`, `Vec2` - never the root barrel or its
 React-dependent exports), which is what keeps it usable without `react` installed at the call-site.
 
-`orientation.ts` mirrors `@tastic/core/interface-orientation`'s `tiltToScreenAxes` table on a `Vec2`
-instead of importing it, because that entry imports expo-screen-orientation at module scope (an optional
-peer of core that the root must not need).
+`orientation.ts` has the one table of screen axes. `./interface-orientation`'s `tiltToScreenAxes` is it on two
+angles. Until 2026-12-30 `@tastic/core` had that entry, with a second copy of the same table (landscape named
+the same way in both, so no caller's signs changed when they became one).
 
 ## The keys subpath
 
@@ -109,7 +118,10 @@ nobody handles makes a Mac beep, and `GCKeyboard` has reports of not reaching iP
 
 - `src/keys/` finds the module on `globalThis.expo.modules`, so nothing here imports Expo; without it the hook
   does nothing.
-- **Don't rename the module or `isMac`:** `@tastic/core`'s `useIsTouchPrimaryDevice` reads them by name.
+- **Telling a Mac:** `tellMac.ts` calls `@rific/core`'s `setTouchPrimaryDevice(false)` as `./keys` loads, when the
+  module's `isMac` is true. It runs on import, so it's in `package.json`'s `sideEffects`: left out, a production
+  bundle drops it. An app that never imports `./keys` reads as touch on a Mac, with no keys to offer either.
+- **Don't rename the module or `isMac`** without `useKeyEvents.ts` and `tellMac.ts`, which read them by name.
 - **Never checked on a real Mac or a real keyboard yet.** Only a new native build can.
 
 ## The tilt subpath
@@ -176,19 +188,25 @@ From `src/tilt/index.ts` (`@tastic/input/tilt`):
   `deadZone` / `smoothingMs` are omitted (exported 2026-11-12 so Labyrinth's dev tuning overlay shows them)
 - `createWebDeviceMotion` - the web source for `useTilt` (`webDeviceMotion.ts`)
 
-Two entry points, each with `react-native` → raw source, `types`, `import`, `require` conditions (the same
+From `src/interfaceOrientation/index.ts` (`@tastic/input/interface-orientation`): `edgeDip`, `tiltToScreenAxes`,
+`trackInterfaceOrientation`, `InterfaceOrientationTracker`. Users: PuckTastic, Swirlio and TiltTastic.
+
+Four entry points, each with `react-native` → raw source, `types`, `import`, `require` conditions (the same
 shape as `@rific/feedback-press`'s `./audio`): `.` → `src/index.ts` / `dist/index.*`, and `./tilt` →
-`src/tilt/index.ts` / `dist/tilt/index.*`, and `./keys` the same way. `tsup.config.cjs` lists all three.
+`src/tilt/index.ts` / `dist/tilt/index.*`, and `./keys` and `./interface-orientation` the same way. `tsup.config.cjs` lists all four.
 
 ## Peer Dependencies
 
 - `@tastic/core` `>=0.10.0` - required, internal fleet package. 0.10.0 is the first release with the
   dependency-free `@tastic/core/math` entry, the only part of core this package imports.
 - `react` `>=19.0.0` and `react-native` `>=0.76.0` - **optional**, needed only by the `./tilt` and `./keys` subpaths
-  (`useState`/`useEffect`/`useMemo`, and `Platform.OS`). The root never imports either.
+  (`useState`/`useEffect`/`useMemo`, and `Platform.OS`), and `react-native` by `./interface-orientation`. The root
+  never imports either.
+- `@rific/core` `>=0.6.0` - **optional**, needed only by `./keys` (`setTouchPrimaryDevice`).
+- `expo-screen-orientation` `>=58.0.0` - **optional**, needed only by `./interface-orientation`.
 
-expo-sensors and expo-screen-orientation are deliberately not peers: `useTilt` takes the DeviceMotion
-module injected (`DeviceMotionLike` mirrors the part it calls) and an orientation getter, and
+expo-sensors is deliberately not a peer, and `./tilt` doesn't need expo-screen-orientation: `useTilt` takes the
+DeviceMotion module injected (`DeviceMotionLike` mirrors the part it calls) and an orientation getter, and
 `InterfaceOrientationLike` mirrors expo-screen-orientation's enum numbers.
 
 `react`, `react-dom`, `react-native`, `@types/react` and `@testing-library/{react,dom}` are
@@ -197,7 +215,7 @@ devDependencies for the hook's types and tests.
 ## Testing
 
 - Framework: Jest (`@infinitetoken/jest-config/react-native`), jsdom test environment
-- 166 tests across 11 suites, one per source file
+- 217 tests across 17 suites
 - `useTilt` is tested with `@testing-library/react`'s `renderHook`, Jest fake timers (which also fake
   `performance.now`, the hook's clock) and a fake `deviceMotion` that records listeners and emits
   readings built from a hold (how far the bottom and right edges dip, the angles `computeTiltAngles`
@@ -205,10 +223,11 @@ devDependencies for the hook's types and tests.
 - `createWebDeviceMotion` is tested against jsdom's real `window` events (a plain `Event` carrying
   `accelerationIncludingGravity`) and a fake `DeviceMotionEvent` installed on `globalThis` per test
   (jsdom has none), plus an end-to-end run through `useTilt` on web
-- One local mock: `src/__mocks__/react-native.ts` (just a mutable `Platform.OS`), mapped in
-  `jest.config.cjs`, since real react-native is Flow source this ts-jest-only config can't load
-- `jest.config.cjs` also overrides `collectCoverageFrom` to exclude `src/tilt/index.ts` (pure re-exports,
-  like the root barrel the preset already excludes)
+- Two local mocks, mapped in `jest.config.cjs`: `src/__mocks__/react-native.ts` (a mutable `Platform.OS` and the
+  window), since real react-native is Flow source this ts-jest-only config can't load, and
+  `src/__mocks__/expo-screen-orientation.ts`, whose built entry is ESM
+- `jest.config.cjs` also overrides `collectCoverageFrom` to exclude the subpaths' barrels (pure
+  re-exports, like the root barrel the preset already excludes)
 - Coverage: 100% lines and branches; functions 98% (the one miss is the subscription record's
   placeholder `remove` before `addListener` returns)
 - The preset's `testEnvironmentOptions.customExportConditions: []` keeps jsdom from resolving
@@ -243,6 +262,15 @@ dependency on `@tastic/core` raised to ^0.17.0 (the peer stays `>=0.10.0`: only 
   axis turn from 45 degrees as `cos(45)` of full scale (16 of its 40 fail on the old roll). The
   `useTilt`/`webDeviceMotion` tests build readings from the two dips now; the diagonal cap test moved to
   a hold that exists.
+
+## `edgeDip`: tilt held upright (2026-11-15, moved here from `@tastic/core` on 2026-12-30)
+
+Jay, on his Android: PuckTastic's tilt steering pushed the paddle to one side and then it never moved again. DeviceMotion's `rotation.gamma` is an Euler roll on both platforms, `atan2(-up.x, up.z)` for the up vector in the device's frame (Android's `getOrientation`, iOS's `CMAttitude.roll`). Held upright `up.z` is near 0, so `gamma` swings tens of degrees on a tremor, and past vertical it jumps by 180. PuckTastic fixed it first (its commit c36a589); `@tastic/core` 0.17.0 took the fix from there.
+
+- **`edgeDip(beta, gamma)`** (`src/interfaceOrientation/tilt.ts`, exported from `./interface-orientation`): `asin(clamp(sin(gamma) cos(beta), -1, 1))`, the right edge's dip below the horizon (`-up.x`). Continuous at every hold, `gamma` exactly lying flat. Callers pass it to `tiltToScreenAxes` in place of `gamma`, whose first parameter is now named `dip`. `tiltToScreenAxes` stays a pure axis mapping (it can't fix gamma alone: the fix needs beta too, and a caller may calibrate on the raw angles).
+- **README**, "Tilt on a turned screen": the example passes `edgeDip(rotation.beta, rotation.gamma)` and says why.
+- **Users:** PuckTastic (`shared/paddleGame/utils/tiltInput.ts`) and Swirlio (`useTiltGravityCenter.ts`). Labyrinth reads tilt through this package's own gravity vector, which had the same singularity in `computeTiltAngles`' roll, fixed there the same day.
+- Tests: `interfaceOrientationTilt.test.ts` builds what both platforms report from a hold (the right edge's dip, the top edge's raise, the screen facing up or past vertical, PuckTastic's `reported()`): the dip read back from flat to 89.9 degrees raised and lowered, either side of vertical where `gamma` jumps (by 180 for a level hold), a tremor held upright, and an edge straight down without `NaN` (10 of them fail with raw `gamma` in its place). `interfaceOrientationEntry.test.ts` lists `edgeDip` in the entry's exports.
 
 ## Code Style
 

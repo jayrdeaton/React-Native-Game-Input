@@ -1,3 +1,5 @@
+import './tellMac'
+
 import { useEffect, useRef } from 'react'
 import { Platform } from 'react-native'
 
@@ -32,7 +34,7 @@ interface TasticInputModule {
   addListener: (event: 'onKey', listener: (key: NativeKey) => void) => { remove: () => void }
 }
 
-// Read off Expo's own registry, so this package imports nothing from Expo. Missing on Android, on the web,
+// Read off Expo's own registry, so this entry imports nothing from Expo. Missing on Android, on the web,
 // and in an iOS build made before this package had native code: keys do nothing there, and touch still works.
 function nativeKeys(): TasticInputModule | undefined {
   return (globalThis as { expo?: { modules?: { TasticInput?: TasticInputModule } } }).expo?.modules?.TasticInput

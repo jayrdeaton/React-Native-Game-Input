@@ -1,11 +1,12 @@
 # @tastic/input
 
-Pure, worklet-safe input resolvers for local-multiplayer arcade games. Built on
+Pure, worklet-safe input resolvers for React Native games. Built on
 [`@tastic/core`](https://github.com/jayrdeaton/react-native-game-core)'s `Vec2` - the root entry has no
 React or React Native dependency, and does not depend on [`@tastic/physics`](https://github.com/jayrdeaton/game-physics)
 either (anything vector-shaped it needs comes from the dependency-free `@tastic/core/math` entry). The two
 React hooks live in subpaths of their own: the `useTilt` sensor hook in `@tastic/input/tilt`, and the
-`useKeyEvents` hardware keyboard hook, with its iOS native module, in `@tastic/input/keys`. Every root
+`useKeyEvents` hardware keyboard hook, with its iOS native module, in `@tastic/input/keys`. Which way the OS
+has turned the screen, for a game reading DeviceMotion itself, is in `@tastic/input/interface-orientation`. Every root
 function is `'worklet'`-annotated, so it runs on the UI thread (a gesture callback) as well as the JS
 thread.
 
@@ -105,8 +106,9 @@ useKeyEvents({
   types, or null. The hook uses it.
 
 The iOS part is an Expo module (`ios/`, autolinked), so adding this version to an app takes a new native
-build. Command shortcuts stay the system's. Android gets no key events. The module also reports whether the
-app is running on a Mac, which `@tastic/core`'s `useIsTouchPrimaryDevice` reads.
+build. Command shortcuts stay the system's. Android gets no key events. The module also knows whether the
+app is running on a Mac, a computer with a keyboard: loading `@tastic/input/keys` tells `@rific/core`, whose
+`useIsTouchPrimaryDevice` is false there.
 
 ## Tilt
 
@@ -131,8 +133,7 @@ functions are there for anything that wants a piece of it (another hook, a UI-th
 5. `remapTiltToScreenAxes(tilt, orientation)`: device frame (x toward the right edge, y toward the bottom
    edge) to screen axes (+x right, +y down) for the interface orientation. `INTERFACE_ORIENTATION` and
    `InterfaceOrientationLike` use the numbers of expo-screen-orientation's `Orientation` enum, so
-   `@tastic/core/interface-orientation`'s tracker value passes straight in. Same table as core's
-   `tiltToScreenAxes`.
+   `@tastic/input/interface-orientation`'s tracker value passes straight in.
 6. `applyRadialDeadZone(vector, deadZone)`: zero inside the dead zone, rescaled so the edge reads 0 and a
    magnitude of 1 still reads 1.
 
@@ -236,6 +237,47 @@ const target = resolveHeldKeyTilt(heldDirections) // a Set or array of Direction
 keyTilt = rampHeldKeyTilt(keyTilt, target, dtMs) // 0 to full in HELD_KEY_RAMP_MS (150), release eases out too
 ```
 
+## Tilt on a turned screen: `@tastic/input/interface-orientation`
+
+DeviceMotion reports tilt in the device's own frame, so once the OS turns the interface, tilting toward
+the right of a landscape screen reads as tilting toward its top. This entry turns the reading into the
+screen's axes:
+
+```ts
+import { edgeDip, tiltToScreenAxes, trackInterfaceOrientation } from '@tastic/input/interface-orientation'
+import { DeviceMotion } from 'expo-sensors'
+
+useEffect(() => {
+  const interfaceOrientation = trackInterfaceOrientation()
+  const subscription = DeviceMotion.addListener(({ rotation, orientation }) => {
+    if (!rotation) return
+    const dip = edgeDip(rotation.beta, rotation.gamma)
+    const { x, y } = tiltToScreenAxes(dip, rotation.beta, interfaceOrientation.current(orientation))
+    // x is toward the screen's right, y toward its bottom, in radians
+  })
+  return () => {
+    subscription.remove()
+    interfaceOrientation.remove()
+  }
+}, [])
+```
+
+- `edgeDip(beta, gamma)` is how far the device's right edge dips below the horizon. Read it instead of
+  `rotation.gamma`, which both platforms report as an Euler roll: it only behaves while the screen faces
+  the sky. A phone held upright swings `gamma` by tens of degrees on a tremor, and once it tips past
+  vertical `gamma` jumps by 180, so a game reading it pins whatever it steers at one side.
+  `asin(sin(gamma) cos(beta))` is continuous at every hold, and lying flat it's `gamma` exactly. `beta`
+  needs no such fix.
+- `trackInterfaceOrientation()` reads expo-screen-orientation once and follows every turn, without
+  re-rendering anything. On iOS the module reports `UNKNOWN` from launch until the interface first
+  turns; until then `current(heldRotation)` decides from the window's shape (portrait or landscape) and
+  DeviceMotion's own `orientation` (which side). Android always reads the display.
+- `tiltToScreenAxes(dip, beta, orientation)` is the pure mapping, the root's `remapTiltToScreenAxes` on two angles. It follows the interface orientation,
+  not the physical hold, so it stays right with the system rotation lock on.
+
+It has its own entry because it imports `expo-screen-orientation`, an optional peer the root and `./tilt` never load.
+It never calls that module's lock APIs. It was `@tastic/core/interface-orientation` until 0.7.0 here.
+
 ## Install
 
 ```bash
@@ -259,8 +301,12 @@ npm install
 `@tastic/core` (>=0.10.0): required for `Vec2` and the vector helpers, imported from its dependency-free
 `@tastic/core/math` entry, so none of core's app-level modules or peers are loaded.
 
-`react` (>=19.0.0) and `react-native` (>=0.76.0): optional, needed only by `@tastic/input/tilt` (the hook,
-and `Platform.OS` for its web checks). The root entry never loads either.
+The rest are optional, and the root entry never loads them:
+
+- `react` (>=19.0.0): `@tastic/input/tilt` and `@tastic/input/keys`, which are hooks.
+- `react-native` (>=0.76.0): those two and `@tastic/input/interface-orientation`.
+- `@rific/core` (>=0.6.0): `@tastic/input/keys`, which tells it about a Mac.
+- `expo-screen-orientation` (>=58.0.0): `@tastic/input/interface-orientation`.
 
 ---
 

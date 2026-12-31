@@ -4,8 +4,8 @@ import UIKit
 // The hardware keyboard, for src/keys/useKeyEvents.ts: every key going down and coming up while JS is
 // listening, on a Mac running the iOS app and on an iPad or iPhone with a keyboard attached. React Native
 // has no key events on iOS. It sends what UIKit reports (the HID usage and the characters it types), and
-// hidKeys.ts names them the way the web's KeyboardEvent does. `isMac` is also what @tastic/core's
-// useIsTouchPrimaryDevice reads.
+// hidKeys.ts names them the way the web's KeyboardEvent does. `isMac` is what
+// src/keys/tellMac.ts hands @rific/core, for useIsTouchPrimaryDevice.
 public final class TasticInputModule: Module {
   // Main thread only.
   private var catcher: KeyCatcherView?

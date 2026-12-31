@@ -40,7 +40,7 @@ describe('remapTiltToScreenAxes', () => {
     expectVec(remapTiltToScreenAxes(towardRightEdge, INTERFACE_ORIENTATION.LANDSCAPE_LEFT), 0, 1)
   })
 
-  it("matches @tastic/core's tiltToScreenAxes(gamma, beta) table, with gamma as x and beta as y", () => {
+  it('turns both axes of one tilt at once', () => {
     const gamma = 0.2
     const beta = -0.7
     expectVec(remapTiltToScreenAxes({ x: gamma, y: beta }, INTERFACE_ORIENTATION.LANDSCAPE_RIGHT), beta, -gamma)
