@@ -7,7 +7,8 @@ This file provides guidance to Claude Code when working in this repository.
 Pure, worklet-safe input resolvers for local-multiplayer arcade games: swipe/vector-to-direction
 classification, keyboard scheme mapping, drag-based aim vectors (pull/push), flick-throw velocity, tap
 detection, tilt math and held-key tilt. **The root entry has no React or React Native dependency**; the
-one exception is the `useTilt` sensor hook, which lives in its own `./tilt` subpath (`src/tilt/`).
+exceptions are the `useTilt` sensor hook in its own `./tilt` subpath (`src/tilt/`) and the `useKeyEvents`
+keyboard hook in `./keys` (`src/keys/`), which has this package's one native module (`ios/`).
 
 Why the subpath rather than a React-free package with an app-local hook: tilt is user input, so it
 belongs here, and Labyrinth, PuckTastic's Paddles/Breaker and Swirlio all want the same sensor plumbing
@@ -15,7 +16,7 @@ belongs here, and Labyrinth, PuckTastic's Paddles/Breaker and Swirlio all want t
 `Platform.OS`, so it can't live in the root without making every headless or UI-thread caller load react
 and react-native; a separate entry keeps the root pure (precedent: `@rific/feedback-press/audio`,
 `@tastic/hud/skia`). Approved by Jay 2026-11-12. Keep it that way: nothing under `src/` outside
-`src/tilt/` may import react or react-native.
+`src/tilt/` and `src/keys/` may import react or react-native.
 
 Part of the `@tastic` package ecosystem (the game-focused corner of the `@rific`/InfiniteToken fleet).
 Built on [`@tastic/core`](https://github.com/jayrdeaton/react-native-game-core)'s `Vec2`; deliberately
@@ -75,11 +76,15 @@ src/
     index.ts      - the ./tilt subpath's barrel
     useTilt.ts    - useTilt hook + DeviceMotionLike/DeviceMotionMeasurementLike/TiltStatus/UseTiltOptions/TiltHandle
     webDeviceMotion.ts - createWebDeviceMotion: a DeviceMotionLike on the window's devicemotion event
+  keys/
+    index.ts      - the ./keys subpath's barrel
+    hidKeys.ts    - resolveHidKey: a USB HID usage and its characters to the web's key and code; KeyName
+    useKeyEvents.ts - useKeyEvents + hasKeyEvents + KeyInput/UseKeyEventsOptions
   __mocks__/
     react-native.ts - Platform.OS only, set per test
   __tests__/
     aim, direction, gravity, heldKeys, keyboard, orientation, smoothing, tap, throw, useTilt,
-    webDeviceMotion (.test.ts)
+    webDeviceMotion, hidKeys, useKeyEvents (.test.ts)
 ```
 
 The root files are small pure functions with no shared internal state. Every exported function is
@@ -92,6 +97,20 @@ React-dependent exports), which is what keeps it usable without `react` installe
 `orientation.ts` mirrors `@tastic/core/interface-orientation`'s `tiltToScreenAxes` table on a `Vec2`
 instead of importing it, because that entry imports expo-screen-orientation at module scope (an optional
 peer of core that the root must not need).
+
+## The keys subpath
+
+Added 2026-12-30 (Jay approved it here, for every game): React Native has no key events on iOS, so the packs'
+web keys did nothing in the iOS app on a Mac. `ios/TasticInputModule.swift` (Expo module `TasticInput`, set up
+like `@tastic/profile`'s) adds an empty view that is the first responder while JS listens, and sends
+`onKey` with the HID usage and characters. `hidKeys.ts` names them as the web's KeyboardEvent does, so the
+key map stays in one place. The view is a responder, rather than GameController's `GCKeyboard`, because a press
+nobody handles makes a Mac beep, and `GCKeyboard` has reports of not reaching iPad apps on a Mac.
+
+- `src/keys/` finds the module on `globalThis.expo.modules`, so nothing here imports Expo; without it the hook
+  does nothing.
+- **Don't rename the module or `isMac`:** `@tastic/core`'s `useIsTouchPrimaryDevice` reads them by name.
+- **Never checked on a real Mac or a real keyboard yet.** Only a new native build can.
 
 ## The tilt subpath
 
@@ -159,13 +178,13 @@ From `src/tilt/index.ts` (`@tastic/input/tilt`):
 
 Two entry points, each with `react-native` → raw source, `types`, `import`, `require` conditions (the same
 shape as `@rific/feedback-press`'s `./audio`): `.` → `src/index.ts` / `dist/index.*`, and `./tilt` →
-`src/tilt/index.ts` / `dist/tilt/index.*`. `tsup.config.cjs` lists both entries.
+`src/tilt/index.ts` / `dist/tilt/index.*`, and `./keys` the same way. `tsup.config.cjs` lists all three.
 
 ## Peer Dependencies
 
 - `@tastic/core` `>=0.10.0` - required, internal fleet package. 0.10.0 is the first release with the
   dependency-free `@tastic/core/math` entry, the only part of core this package imports.
-- `react` `>=19.0.0` and `react-native` `>=0.76.0` - **optional**, needed only by the `./tilt` subpath
+- `react` `>=19.0.0` and `react-native` `>=0.76.0` - **optional**, needed only by the `./tilt` and `./keys` subpaths
   (`useState`/`useEffect`/`useMemo`, and `Platform.OS`). The root never imports either.
 
 expo-sensors and expo-screen-orientation are deliberately not peers: `useTilt` takes the DeviceMotion

@@ -3,8 +3,9 @@
 Pure, worklet-safe input resolvers for local-multiplayer arcade games. Built on
 [`@tastic/core`](https://github.com/jayrdeaton/react-native-game-core)'s `Vec2` - the root entry has no
 React or React Native dependency, and does not depend on [`@tastic/physics`](https://github.com/jayrdeaton/game-physics)
-either (anything vector-shaped it needs comes from the dependency-free `@tastic/core/math` entry). The one
-React piece, the `useTilt` sensor hook, lives in its own `@tastic/input/tilt` subpath. Every root
+either (anything vector-shaped it needs comes from the dependency-free `@tastic/core/math` entry). The two
+React hooks live in subpaths of their own: the `useTilt` sensor hook in `@tastic/input/tilt`, and the
+`useKeyEvents` hardware keyboard hook, with its iOS native module, in `@tastic/input/keys`. Every root
 function is `'worklet'`-annotated, so it runs on the UI thread (a gesture callback) as well as the JS
 thread.
 
@@ -28,6 +29,9 @@ top-row `Digit8`) and the other presets by `key`. `assignSeatScheme(current, sea
 selected seat that `scheme` and, if another seat had it, hands that seat this seat's old one. It works
 with any number of seats and is generic over the scheme name, so a keyless `'mouse'` can sit alongside
 the presets.
+
+**Key events** (`useKeyEvents`) - the hardware keyboard itself, the same on the web and in the iOS app, a Mac
+running it included. See [Key events](#key-events) below.
 
 **Turn helpers** (`flipDirection`, `isOppositeDirection`, `applyControlInversion`, `isEffectiveTurn`) -
 small utilities for turn-based games: apply a uniform direction transform across every input source
@@ -67,6 +71,42 @@ const { velocity, power } = computeAimVector({ x: dragDx, y: dragDy }, 120, 500,
 // Picking the other seat's scheme swaps them, so two seats never share keys:
 const seats = assignSeatScheme({ 1: 'mouse', 2: 'wasd' }, 1, 'wasd') // { 1: 'wasd', 2: 'mouse' }
 ```
+
+## Key events
+
+`@tastic/input/keys` reports every key going down and coming up, any number at once, on the web and in the
+iOS app: on an Apple silicon Mac running it, and on an iPad or iPhone with a keyboard attached. Events carry
+the web's `key` and `code` on both, so one key map (`resolveSchemeDirection` and your own keys) serves both.
+
+```tsx
+import { resolveSchemeDirection } from '@tastic/input'
+import { useKeyEvents } from '@tastic/input/keys'
+
+useKeyEvents({
+  enabled: playing && !paused,
+  onKeyDown: (event) => {
+    const direction = resolveSchemeDirection(event, 'wasd')
+    if (!direction) return
+    event.preventDefault()
+    turn(direction)
+  }
+})
+```
+
+- **`useKeyEvents({ enabled, onKeyDown?, onKeyUp? })`**: the callbacks can be new every render. Turn
+  `enabled` off whenever play stops: in the iOS app the listener holds the keyboard's focus, so a text field
+  or menu gets no keys while it's on. Keys still down when it stops, or when the browser window loses focus,
+  come up then.
+- **`KeyInput`**, what the callbacks get: `key`, `code`, `repeat` (the web repeats a held key's keydown, the
+  native app sends one) and `preventDefault()` (does nothing in the native app).
+- **`hasKeyEvents()`**: whether keys can arrive here at all, the web or an iOS build with the native module.
+  Not whether a keyboard is attached.
+- **`resolveHidKey(usage, characters)`**: the `KeyName` (`{ key, code }`) for a USB HID usage and what it
+  types, or null. The hook uses it.
+
+The iOS part is an Expo module (`ios/`, autolinked), so adding this version to an app takes a new native
+build. Command shortcuts stay the system's. Android gets no key events. The module also reports whether the
+app is running on a Mac, which `@tastic/core`'s `useIsTouchPrimaryDevice` reads.
 
 ## Tilt
 

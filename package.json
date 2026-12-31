@@ -1,7 +1,7 @@
 {
   "name": "@tastic/input",
   "version": "0.6.0",
-  "description": "Pure, worklet-safe input resolvers for local-multiplayer arcade games: swipe/vector-to-direction classification, keyboard scheme mapping, drag aim vectors (pull/push), flick-throw velocity and tilt math, plus a useTilt device-motion hook in the ./tilt subpath",
+  "description": "Pure, worklet-safe input resolvers for local-multiplayer arcade games: swipe/vector-to-direction classification, keyboard scheme mapping, drag aim vectors (pull/push), flick-throw velocity and tilt math, plus a useTilt device-motion hook in the ./tilt subpath and a useKeyEvents hardware keyboard hook (web and iOS) in ./keys",
   "keywords": [
     "react-native",
     "expo",
@@ -33,6 +33,13 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
     },
+    "./keys": {
+      "react-native": "./src/keys/index.ts",
+      "types": "./dist/keys/index.d.ts",
+      "import": "./dist/keys/index.mjs",
+      "require": "./dist/keys/index.js"
+    },
+    "./package.json": "./package.json",
     "./tilt": {
       "react-native": "./src/tilt/index.ts",
       "types": "./dist/tilt/index.d.ts",
@@ -47,6 +54,8 @@
   "files": [
     "dist",
     "src",
+    "ios",
+    "expo-module.config.json",
     "!src/__tests__",
     "!src/__mocks__"
   ],
@@ -79,6 +88,7 @@
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-native": "^5.0.0",
+    "expo-modules-core": "^58.2.4",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "prettier": "^3.10.1",
@@ -90,10 +100,14 @@
   },
   "peerDependencies": {
     "@tastic/core": ">=0.10.0",
+    "expo-modules-core": ">=1.0.0",
     "react": ">=19.0.0",
     "react-native": ">=0.76.0"
   },
   "peerDependenciesMeta": {
+    "expo-modules-core": {
+      "optional": true
+    },
     "react": {
       "optional": true
     },
