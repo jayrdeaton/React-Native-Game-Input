@@ -1,6 +1,6 @@
 {
   "name": "@tastic/input",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Pure, worklet-safe input resolvers for React Native games: swipe/vector-to-direction classification, keyboard scheme mapping, drag aim vectors (pull/push), flick-throw velocity and tilt math, plus a useTilt device-motion hook in ./tilt, a useKeyEvents hardware keyboard hook (web and iOS) in ./keys, and the interface orientation behind tilt in ./interface-orientation",
   "keywords": [
     "react-native",
